@@ -1,0 +1,447 @@
+/* ============================================================
+   CUSTOM CSS - WebGIS Hotspot Kebakaran Lahan Gambut
+   Kabupaten Rokan Hilir | Periode Juli 2025
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&family=Open+Sans:wght@400;500;600&display=swap');
+
+/* ── HEADER / JUDUL PETA ───────────────────────────────────── */
+#map-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    background: linear-gradient(135deg, #7B1F1F 0%, #B03A2E 40%, #C0392B 100%);
+    color: #fff;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.35);
+    font-family: 'Montserrat', sans-serif;
+    animation: slideDown 0.5s ease-out;
+}
+
+#map-header .header-icon {
+    font-size: 28px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+}
+
+#map-header .header-text { flex: 1; }
+
+#map-header .header-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: 0.3px;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+
+#map-header .header-subtitle {
+    font-size: 10.5px;
+    font-weight: 500;
+    opacity: 0.88;
+    margin-top: 2px;
+    letter-spacing: 0.5px;
+}
+
+#map-header .header-badge {
+    background: rgba(255,255,255,0.18);
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    white-space: nowrap;
+    backdrop-filter: blur(4px);
+}
+
+@keyframes slideDown {
+    from { transform: translateY(-100%); opacity: 0; }
+    to   { transform: translateY(0);    opacity: 1; }
+}
+
+/* ── MAP OFFSET ────────────────────────────────────────────── */
+#map {
+    margin-top: 58px !important;
+    height: calc(100% - 58px) !important;
+}
+
+.leaflet-top.leaflet-left { top: 68px !important; }
+
+/* ── ZOOM & BAR CONTROLS ───────────────────────────────────── */
+.leaflet-control-zoom a,
+.leaflet-bar a {
+    font-family: 'Montserrat', sans-serif !important;
+    font-weight: 700 !important;
+    border-radius: 6px !important;
+    border: none !important;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2) !important;
+    color: #333 !important;
+    background: #fff !important;
+    transition: background 0.2s, color 0.2s !important;
+}
+.leaflet-control-zoom a:hover,
+.leaflet-bar a:hover {
+    background: #B03A2E !important;
+    color: #fff !important;
+}
+.leaflet-control-zoom {
+    border-radius: 8px !important;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2) !important;
+    border: none !important;
+}
+
+/* ── LAYER CONTROL ─────────────────────────────────────────── */
+.leaflet-control-layers {
+    border-radius: 10px !important;
+    border: none !important;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.2) !important;
+    font-family: 'Open Sans', sans-serif !important;
+    overflow: hidden;
+}
+.leaflet-control-layers-toggle {
+    background-color: #B03A2E !important;
+    border-radius: 8px !important;
+    width: 36px !important;
+    height: 36px !important;
+    background-size: 20px !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.25) !important;
+}
+.leaflet-control-layers-expanded {
+    padding: 12px 14px !important;
+    background: #fff !important;
+    min-width: 220px;
+    max-height: 80vh;
+    overflow-y: auto;
+}
+.leaflet-control-layers-expanded::-webkit-scrollbar { width: 4px; }
+.leaflet-control-layers-expanded::-webkit-scrollbar-thumb {
+    background: #ccc; border-radius: 4px;
+}
+.leaflet-control-layers label {
+    font-size: 11.5px !important;
+    font-family: 'Open Sans', sans-serif !important;
+    color: #333 !important;
+    cursor: pointer;
+}
+.leaflet-control-layers label:hover { color: #B03A2E !important; }
+.leaflet-control-layers img {
+    vertical-align: middle;
+    margin-right: 4px;
+    width: 20px !important;
+    height: 20px !important;
+}
+
+/* ── POPUP WRAPPER ─────────────────────────────────────────── */
+.leaflet-popup-content-wrapper {
+    border-radius: 12px !important;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.25) !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    font-family: 'Open Sans', sans-serif !important;
+    border: none !important;
+    width: 300px !important;
+}
+
+.leaflet-popup-content {
+    margin: 0 !important;
+    width: 300px !important;
+    overflow: hidden !important;
+}
+
+.leaflet-popup-tip { box-shadow: none !important; }
+
+/* ── HEADER POPUP ──────────────────────────────────────────── */
+.popup-header {
+    background: linear-gradient(135deg, #7B1F1F, #B03A2E);
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.popup-header-icon {
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.popup-header-title {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.35;
+    word-break: break-word;
+}
+
+.popup-header-sub {
+    font-size: 9.5px;
+    font-weight: 500;
+    color: rgba(255,255,255,0.8);
+    margin-top: 2px;
+    font-family: 'Open Sans', sans-serif;
+}
+
+/* Header untuk popup wilayah (kecamatan/gambut) */
+.popup-header-wilayah {
+    background: linear-gradient(135deg, #1a3c2e, #2d6a4f);
+}
+
+/* ── TABEL POPUP ───────────────────────────────────────────── */
+.leaflet-popup-content table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Open Sans', sans-serif;
+}
+
+.leaflet-popup-content table th {
+    background: #f9f0f0;
+    color: #7B1F1F !important;
+    padding: 7px 10px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    width: 44%;
+    font-family: 'Montserrat', sans-serif !important;
+    border-bottom: 1px solid #eee;
+}
+
+.leaflet-popup-content table td {
+    padding: 7px 10px;
+    color: #333;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 11px;
+    word-break: break-word;
+}
+
+.leaflet-popup-content table tr:last-child td,
+.leaflet-popup-content table tr:last-child th { border-bottom: none; }
+.leaflet-popup-content table tr:nth-child(even) td { background: #fdf8f8; }
+.leaflet-popup-content table tr:hover td,
+.leaflet-popup-content table tr:hover th { background: #f5e6e6 !important; }
+
+/* ── FOTO DI BAWAH POPUP ───────────────────────────────────── */
+.popup-foto-wrapper {
+    width: 100%;
+    padding: 0;
+    box-sizing: border-box;
+    background: #fff;
+}
+
+.popup-foto-label {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    background: linear-gradient(135deg, #7B1F1F, #B03A2E);
+    padding: 6px 12px;
+}
+
+.popup-foto-wrapper img {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    display: block;
+    border-radius: 0 0 12px 12px;
+}
+
+/* ── MARKER CLUSTER ────────────────────────────────────────── */
+.marker-cluster { font-family: 'Montserrat', sans-serif !important; font-weight: 700 !important; }
+
+.marker-cluster-small { background-color: rgba(76,175,80,0.7) !important; }
+.marker-cluster-small div {
+    background-color: rgba(56,142,60,0.85) !important;
+    color: #fff !important; font-weight: 700 !important; font-size: 12px !important;
+    width: 34px !important; height: 34px !important; line-height: 34px !important;
+    border-radius: 50% !important; border: 2px solid rgba(255,255,255,0.7) !important;
+}
+
+.marker-cluster-medium { background-color: rgba(255,160,0,0.7) !important; }
+.marker-cluster-medium div {
+    background-color: rgba(230,120,0,0.85) !important;
+    color: #fff !important; font-weight: 700 !important; font-size: 13px !important;
+    width: 38px !important; height: 38px !important; line-height: 38px !important;
+    border-radius: 50% !important; border: 2px solid rgba(255,255,255,0.7) !important;
+}
+
+.marker-cluster-large { background-color: rgba(183,28,28,0.7) !important; }
+.marker-cluster-large div {
+    background-color: rgba(183,28,28,0.9) !important;
+    color: #fff !important; font-weight: 700 !important; font-size: 14px !important;
+    width: 44px !important; height: 44px !important; line-height: 44px !important;
+    border-radius: 50% !important; border: 2px solid rgba(255,255,255,0.7) !important;
+}
+
+.leaflet-marker-icon {
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4)) !important;
+}
+
+/* ── ATTRIBUTION ───────────────────────────────────────────── */
+.leaflet-control-attribution {
+    font-family: 'Open Sans', sans-serif !important;
+    font-size: 9.5px !important;
+    background: rgba(255,255,255,0.85) !important;
+    backdrop-filter: blur(4px);
+    border-radius: 4px 0 0 0 !important;
+    padding: 2px 6px !important;
+}
+
+/* ── TAB POPUP ─────────────────────────────────────────────── */
+.popup-tabs {
+    display: flex;
+    background: #f5f5f5;
+    border-bottom: 2px solid #e0e0e0;
+}
+
+.popup-tab-btn {
+    flex: 1;
+    padding: 8px 0;
+    border: none;
+    background: transparent;
+    font-family: 'Montserrat', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    color: #888;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.3px;
+}
+
+.popup-tab-btn:hover {
+    background: #ffe8e8;
+    color: #B03A2E;
+}
+
+.popup-tab-btn.active {
+    background: #fff;
+    color: #B03A2E;
+    border-bottom: 3px solid #B03A2E;
+    margin-bottom: -2px;
+}
+
+.popup-tab-content {
+    background: #fff;
+}
+
+.popup-foto-full {
+    width: 100%;
+    background: #111;
+    border-radius: 0 0 12px 12px;
+    overflow: hidden;
+}
+
+.popup-foto-full img {
+    width: 100%;
+    height: 220px;
+    object-fit: cover;
+    display: block;
+    border-radius: 0 0 12px 12px;
+}
+
+.popup-no-foto {
+    padding: 40px 20px;
+    text-align: center;
+    color: #aaa;
+    font-size: 13px;
+    font-family: 'Open Sans', sans-serif;
+    background: #f9f9f9;
+    border-radius: 0 0 12px 12px;
+}
+
+/* ── SCROLLBAR ─────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #f1f1f1; }
+::-webkit-scrollbar-thumb { background: #B03A2E; border-radius: 3px; }
+
+/* ── POPUP LAYOUT ──────────────────────────────────────────── */
+.leaflet-popup-content-wrapper {
+    width: 320px !important;
+}
+.leaflet-popup-content {
+    width: 320px !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+}
+
+.popup-body {
+    width: 320px;
+}
+
+.popup-body {
+    display: block;
+    background: #fff;
+    border-radius: 0 0 12px 12px;
+    overflow: hidden;
+}
+
+.popup-table-compact {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Open Sans', sans-serif;
+}
+
+.popup-table-compact th {
+    background: #f9f0f0;
+    color: #7B1F1F !important;
+    padding: 5px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+    width: 44%;
+    font-family: 'Montserrat', sans-serif !important;
+    border-bottom: 1px solid #eee;
+}
+
+.popup-table-compact td {
+    padding: 5px 8px;
+    color: #333;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 10.5px;
+    word-break: break-word;
+}
+
+.popup-table-compact tr:last-child th,
+.popup-table-compact tr:last-child td { border-bottom: none; }
+.popup-table-compact tr:nth-child(even) td { background: #fdf8f8; }
+
+/* Panel foto di bawah tabel */
+.popup-foto-panel {
+    width: 100%;
+    border-top: 2px solid #e8d5d5;
+}
+
+.popup-foto-panel-label {
+    background: linear-gradient(135deg, #7B1F1F, #B03A2E);
+    color: #fff;
+    font-family: 'Montserrat', sans-serif;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 5px 10px;
+    letter-spacing: 0.5px;
+}
+
+.popup-foto-side {
+    width: 100%;
+    height: 220px;
+    object-fit: cover;
+    display: block;
+    border-radius: 0 0 12px 12px;
+}
+
+.popup-no-foto {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    background: #f5f5f5;
+    color: #ccc;
+    height: 80px;
+    border-radius: 0 0 12px 12px;
+}

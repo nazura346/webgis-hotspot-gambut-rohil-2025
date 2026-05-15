@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/MarkerCluster.css">
+        <link rel="stylesheet" href="css/MarkerCluster.Default.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <link rel="stylesheet" href="custom.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title>Analisis Spasial Persebaran Hotspot Kebakaran pada Lahan Gambut di Kabupaten Rokan Hilir Periode Juli 2025</title>
+    </head>
+    <body>
+        <div id="map-header">
+            <div class="header-icon">🔥</div>
+            <div class="header-text">
+                <div class="header-title">Analisis Spasial Persebaran Hotspot Kebakaran pada Lahan Gambut</div>
+                <div class="header-subtitle">Kabupaten Rokan Hilir &nbsp;|&nbsp; Periode Juli 2025</div>
+            </div>
+            <div class="header-badge">WebGIS 2025</div>
+        </div>
+
+        <div id="map"></div>
+
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="js/leaflet.markercluster.js"></script>
+        <script src="data/Filter_Batas_Wilayah_RokanHilir_1.js"></script>
+        <script src="data/Dissolve_Kecamatan_RokanHilir_2.js"></script>
+        <script src="data/Lightness_Hotspot_RokanHilir_3.js"></script>
+        <script src="data/Gambut_RokanHilir_4.js"></script>
+        <script src="data/Koordinat_Titik_Hotspot_dgn_FOTO_5.js"></script>
+        <script>
+        var highlightLayer;
+        function highlightFeature(e) {
+            highlightLayer = e.target;
+            if (typeof highlightLayer.setStyle === 'function') {
+                if (e.target.feature.geometry.type === 'LineString' || e.target.feature.geometry.type === 'MultiLineString') {
+                    highlightLayer.setStyle({ color: 'rgba(255,255,0,1.00)' });
+                } else {
+                    highlightLayer.setStyle({ fillColor: 'rgba(255,255,0,1.00)', fillOpacity: 1 });
+                }
+            }
+            highlightLayer.openPopup();
+        }
+
+        var map = L.map('map', {
+            zoomControl: false, maxZoom: 24, minZoom: 7
+        }).fitBounds([[1.1583593944720763,99.54282452654797],[2.6061445395791267,101.95631813042138]]);
+
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/qgis2web/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+
+        function removeEmptyRowsFromPopupContent(content, feature) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var rows = tempDiv.querySelectorAll('tr');
+            for (var i = 0; i < rows.length; i++) {
+                var td = rows[i].querySelector('td.visible-with-data');
+                var key = td ? td.id : '';
+                if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                    rows[i].parentNode.removeChild(rows[i]);
+                }
+            }
+            return tempDiv.innerHTML;
+        }
+
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() { popup.update(); }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true; video.src = src;
+                    video.style.width = "400px"; video.style.height = "300px";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    video.addEventListener('loadedmetadata', function() { popup.update(); });
+                    setTimeout(function() { popup.setContent(tempDiv.innerHTML); popup.update(); }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+
+        /* ── Scroll popup tidak trigger zoom peta ── */
+        map.on('popupopen', function(e) {
+            var popupContent = e.popup._contentNode;
+            if (popupContent) {
+                L.DomEvent.disableScrollPropagation(popupContent);
+            }
+        });
+
+        var zoomControl = L.control.zoom({ position: 'topleft' }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'feet', secondaryLengthUnit: 'miles',
+            primaryAreaUnit: 'sqfeet', secondaryAreaUnit: 'sqmiles'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {}
+
+        /* ── LAYER 0: OSM ───────────────────────────────────── */
+        map.createPane('pane_OSMStandard_0');
+        map.getPane('pane_OSMStandard_0').style.zIndex = 400;
+        var layer_OSMStandard_0 = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            pane: 'pane_OSMStandard_0', opacity: 1.0,
+            attribution: '<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors, CC-BY-SA</a>',
+            minZoom: 7, maxZoom: 24, minNativeZoom: 0, maxNativeZoom: 19
+        });
+        map.addLayer(layer_OSMStandard_0);
+
+        /* ── LAYER 1: BATAS WILAYAH ─────────────────────────── */
+        function pop_Filter_Batas_Wilayah_RokanHilir_1(feature, layer) {
+            layer.on('click', function(e) {
+                highlightFeature(e);
+            });
+            layer.on('mouseout', function(e) {
+                for (var i in e.target._eventParents) {
+                    if (typeof e.target._eventParents[i].resetStyle === 'function')
+                        e.target._eventParents[i].resetStyle(e.target);
+                }
+            });
+            var namaKec = feature.properties['WADMKC'] ? String(feature.properties['WADMKC']) : 'Wilayah';
+            var popupContent =
+                '<div class="popup-header popup-header-wilayah">' +
+                    '<div class="popup-header-icon">🗺️</div>' +
+                    '<div><div class="popup-header-title">' + namaKec + '</div>' +
+                    '<div class="popup-header-sub">Batas Wilayah Kabupaten</div></div>' +
+                '</div>' +
+                '<table><tr><th>Nama Kecamatan</th><td>' + namaKec + '</td></tr></table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.on('popupopen', function(e) { addClassToPopupIfMedia(content, e.popup); });
+            layer.bindPopup(content, { maxHeight: 400 });
+        }
+        function style_Filter_Batas_Wilayah_RokanHilir_1_0() {
+            return { pane:'pane_Filter_Batas_Wilayah_RokanHilir_1', opacity:1, color:'rgba(221,25,27,1.0)',
+                dashArray:'', lineCap:'butt', lineJoin:'miter', weight:3.0,
+                fill:true, fillOpacity:1, fillColor:'rgba(231,113,72,0.0)', interactive:true }
+        }
+        map.createPane('pane_Filter_Batas_Wilayah_RokanHilir_1');
+        map.getPane('pane_Filter_Batas_Wilayah_RokanHilir_1').style.zIndex = 401;
+        map.getPane('pane_Filter_Batas_Wilayah_RokanHilir_1').style['mix-blend-mode'] = 'normal';
+        var layer_Filter_Batas_Wilayah_RokanHilir_1 = new L.geoJson(json_Filter_Batas_Wilayah_RokanHilir_1, {
+            attribution:'', interactive:true,
+            dataVar:'json_Filter_Batas_Wilayah_RokanHilir_1',
+            layerName:'layer_Filter_Batas_Wilayah_RokanHilir_1',
+            pane:'pane_Filter_Batas_Wilayah_RokanHilir_1',
+            onEachFeature: pop_Filter_Batas_Wilayah_RokanHilir_1,
+            style: style_Filter_Batas_Wilayah_RokanHilir_1_0,
+        });
+        bounds_group.addLayer(layer_Filter_Batas_Wilayah_RokanHilir_1);
+        map.addLayer(layer_Filter_Batas_Wilayah_RokanHilir_1);
+
+        /* ── LAYER 2: KECAMATAN ─────────────────────────────── */
+        function pop_Dissolve_Kecamatan_RokanHilir_2(feature, layer) {
+            layer.on('click', function(e) {
+                highlightFeature(e);
+            });
+            layer.on('mouseout', function(e) {
+                for (var i in e.target._eventParents) {
+                    if (typeof e.target._eventParents[i].resetStyle === 'function')
+                        e.target._eventParents[i].resetStyle(e.target);
+                }
+            });
+            var namaKec2 = feature.properties['WADMKC'] ? String(feature.properties['WADMKC']) : 'Kecamatan';
+            var popupContent =
+                '<div class="popup-header popup-header-wilayah">' +
+                    '<div class="popup-header-icon">📍</div>' +
+                    '<div><div class="popup-header-title">' + namaKec2 + '</div>' +
+                    '<div class="popup-header-sub">Kecamatan – Kab. Rokan Hilir</div></div>' +
+                '</div>' +
+                '<table><tr><th>Nama Kecamatan</th><td>' + namaKec2 + '</td></tr></table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.on('popupopen', function(e) { addClassToPopupIfMedia(content, e.popup); });
+            layer.bindPopup(content, { maxHeight: 400 });
+        }
+        function style_Dissolve_Kecamatan_RokanHilir_2_0(feature) {
+            switch(String(feature.properties['WADMKC'])) {
+                case 'Bagan Sinembah Raya': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(53,213,127,1.0)',interactive:true}; break;
+                case 'Bagansinembah': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(144,237,58,1.0)',interactive:true}; break;
+                case 'Balai Jaya': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(213,193,18,1.0)',interactive:true}; break;
+                case 'Bangko': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(83,116,206,1.0)',interactive:true}; break;
+                case 'Bangko Pusako': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(61,187,201,1.0)',interactive:true}; break;
+                case 'Batu Hampar': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(75,159,218,1.0)',interactive:true}; break;
+                case 'Kubu': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(60,237,24,1.0)',interactive:true}; break;
+                case 'Kubu Babussalam': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(209,89,211,1.0)',interactive:true}; break;
+                case 'Pasir Limau Kapas': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(230,145,114,1.0)',interactive:true}; break;
+                case 'Pekaitan': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(205,232,106,1.0)',interactive:true}; break;
+                case 'Pujud': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(218,172,107,1.0)',interactive:true}; break;
+                case 'Rantau Kopar': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(160,120,234,1.0)',interactive:true}; break;
+                case 'Rimba Melintang': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(193,124,227,1.0)',interactive:true}; break;
+                case 'Simpang Kanan': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(104,230,203,1.0)',interactive:true}; break;
+                case 'Sinaboi': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(73,65,233,1.0)',interactive:true}; break;
+                case 'Tanah Putih': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(133,223,146,1.0)',interactive:true}; break;
+                case 'Tanah Putih Tanjung Melawan': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(206,75,167,1.0)',interactive:true}; break;
+                case 'Tanjung Medan': return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(204,46,104,1.0)',interactive:true}; break;
+                default: return {pane:'pane_Dissolve_Kecamatan_RokanHilir_2',opacity:1,color:'rgba(35,35,35,1.0)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(202,99,104,1.0)',interactive:true}; break;
+            }
+        }
+        map.createPane('pane_Dissolve_Kecamatan_RokanHilir_2');
+        map.getPane('pane_Dissolve_Kecamatan_RokanHilir_2').style.zIndex = 402;
+        map.getPane('pane_Dissolve_Kecamatan_RokanHilir_2').style['mix-blend-mode'] = 'normal';
+        var layer_Dissolve_Kecamatan_RokanHilir_2 = new L.geoJson(json_Dissolve_Kecamatan_RokanHilir_2, {
+            attribution:'', interactive:true,
+            dataVar:'json_Dissolve_Kecamatan_RokanHilir_2',
+            layerName:'layer_Dissolve_Kecamatan_RokanHilir_2',
+            pane:'pane_Dissolve_Kecamatan_RokanHilir_2',
+            onEachFeature: pop_Dissolve_Kecamatan_RokanHilir_2,
+            style: style_Dissolve_Kecamatan_RokanHilir_2_0,
+        });
+        bounds_group.addLayer(layer_Dissolve_Kecamatan_RokanHilir_2);
+        map.addLayer(layer_Dissolve_Kecamatan_RokanHilir_2);
+
+        /* ── LAYER 3: LIGHTNESS HOTSPOT ─────────────────────── */
+        function pop_Lightness_Hotspot_RokanHilir_3(feature, layer) {
+            layer.on('click', function(e) {
+                highlightFeature(e);
+            });
+            layer.on('mouseout', function(e) {
+                for (var i in e.target._eventParents) {
+                    if (typeof e.target._eventParents[i].resetStyle === 'function')
+                        e.target._eventParents[i].resetStyle(e.target);
+                }
+            });
+            var namaKec3 = feature.properties['WADMKC'] ? String(feature.properties['WADMKC']) : 'Kecamatan';
+            var kepadatan = feature.properties['Spreadshee'] !== null ? String(feature.properties['Spreadshee']) : '-';
+            var popupContent =
+                '<div class="popup-header">' +
+                    '<div class="popup-header-icon">📊</div>' +
+                    '<div><div class="popup-header-title">' + namaKec3 + '</div>' +
+                    '<div class="popup-header-sub">Kepadatan Hotspot</div></div>' +
+                '</div>' +
+                '<table>' +
+                '<tr><th>Nama Kecamatan</th><td>' + namaKec3 + '</td></tr>' +
+                '<tr><th>Kepadatan Hotspot</th><td>' + kepadatan + '</td></tr>' +
+                '</table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.on('popupopen', function(e) { addClassToPopupIfMedia(content, e.popup); });
+            layer.bindPopup(content, { maxHeight: 400 });
+        }
+        function style_Lightness_Hotspot_RokanHilir_3_0(feature) {
+            if (feature.properties['Spreadshee'] >= 0 && feature.properties['Spreadshee'] <= 0) return {pane:'pane_Lightness_Hotspot_RokanHilir_3',opacity:1,color:'rgba(35,35,35,0.428)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(255,255,212,0.428)',interactive:true};
+            if (feature.properties['Spreadshee'] >= 0 && feature.properties['Spreadshee'] <= 0.8) return {pane:'pane_Lightness_Hotspot_RokanHilir_3',opacity:1,color:'rgba(35,35,35,0.428)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(254,217,142,0.428)',interactive:true};
+            if (feature.properties['Spreadshee'] >= 0.8 && feature.properties['Spreadshee'] <= 2.2) return {pane:'pane_Lightness_Hotspot_RokanHilir_3',opacity:1,color:'rgba(35,35,35,0.428)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(254,153,41,0.428)',interactive:true};
+            if (feature.properties['Spreadshee'] >= 2.2 && feature.properties['Spreadshee'] <= 12.4) return {pane:'pane_Lightness_Hotspot_RokanHilir_3',opacity:1,color:'rgba(35,35,35,0.428)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(217,95,14,0.428)',interactive:true};
+            if (feature.properties['Spreadshee'] >= 12.4 && feature.properties['Spreadshee'] <= 75) return {pane:'pane_Lightness_Hotspot_RokanHilir_3',opacity:1,color:'rgba(35,35,35,0.428)',dashArray:'',lineCap:'butt',lineJoin:'miter',weight:1.0,fill:true,fillOpacity:1,fillColor:'rgba(153,52,4,0.428)',interactive:true};
+        }
+        map.createPane('pane_Lightness_Hotspot_RokanHilir_3');
+        map.getPane('pane_Lightness_Hotspot_RokanHilir_3').style.zIndex = 403;
+        map.getPane('pane_Lightness_Hotspot_RokanHilir_3').style['mix-blend-mode'] = 'normal';
+        var layer_Lightness_Hotspot_RokanHilir_3 = new L.geoJson(json_Lightness_Hotspot_RokanHilir_3, {
+            attribution:'', interactive:true,
+            dataVar:'json_Lightness_Hotspot_RokanHilir_3',
+            layerName:'layer_Lightness_Hotspot_RokanHilir_3',
+            pane:'pane_Lightness_Hotspot_RokanHilir_3',
+            onEachFeature: pop_Lightness_Hotspot_RokanHilir_3,
+            style: style_Lightness_Hotspot_RokanHilir_3_0,
+        });
+        bounds_group.addLayer(layer_Lightness_Hotspot_RokanHilir_3);
+        map.addLayer(layer_Lightness_Hotspot_RokanHilir_3);
+
+        /* ── LAYER 4: GAMBUT ────────────────────────────────── */
+        function pop_Gambut_RokanHilir_4(feature, layer) {
+            layer.on('click', function(e) {
+                highlightFeature(e);
+            });
+            layer.on('mouseout', function(e) {
+                for (var i in e.target._eventParents) {
+                    if (typeof e.target._eventParents[i].resetStyle === 'function')
+                        e.target._eventParents[i].resetStyle(e.target);
+                }
+            });
+            var popupContent =
+                '<div class="popup-header popup-header-wilayah">' +
+                    '<div class="popup-header-icon">🌿</div>' +
+                    '<div><div class="popup-header-title">Lahan Gambut</div>' +
+                    '<div class="popup-header-sub">Kabupaten Rokan Hilir</div></div>' +
+                '</div>' +
+                '<table>' +
+                '<tr><th>Nama Layer</th><td>'   + (feature.properties['layer_revi'] !== null ? autolinker.link(String(feature.properties['layer_revi']).replace(/'/g,"'")) : '') + '</td></tr>' +
+                '<tr><th>Panjang (m)</th><td>'  + (feature.properties['shape_leng'] !== null ? autolinker.link(String(feature.properties['shape_leng']).replace(/'/g,"'")) : '') + '</td></tr>' +
+                '<tr><th>Luas (m²)</th><td>'    + (feature.properties['shape_Area'] !== null ? autolinker.link(String(feature.properties['shape_Area']).replace(/'/g,"'")) : '') + '</td></tr>' +
+                '</table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+            layer.on('popupopen', function(e) { addClassToPopupIfMedia(content, e.popup); });
+            layer.bindPopup(content, { maxHeight: 400 });
+        }
+        function style_Gambut_RokanHilir_4_0() {
+            return { pane:'pane_Gambut_RokanHilir_4', opacity:1, color:'rgba(35,35,35,1.0)',
+                dashArray:'', lineCap:'butt', lineJoin:'miter', weight:1.0,
+                fill:true, fillOpacity:1, fillColor:'rgba(80,123,60,1.0)', interactive:false }
+        }
+        map.createPane('pane_Gambut_RokanHilir_4');
+        map.getPane('pane_Gambut_RokanHilir_4').style.zIndex = 404;
+        map.getPane('pane_Gambut_RokanHilir_4').style['mix-blend-mode'] = 'normal';
+        var layer_Gambut_RokanHilir_4 = new L.geoJson(json_Gambut_RokanHilir_4, {
+            attribution:'', interactive:false,
+            dataVar:'json_Gambut_RokanHilir_4', layerName:'layer_Gambut_RokanHilir_4',
+            pane:'pane_Gambut_RokanHilir_4',
+            onEachFeature: pop_Gambut_RokanHilir_4,
+            style: style_Gambut_RokanHilir_4_0,
+        });
+        bounds_group.addLayer(layer_Gambut_RokanHilir_4);
+        map.addLayer(layer_Gambut_RokanHilir_4);
+
+        /* ── LAYER 5: TITIK HOTSPOT ─────────────────────────── */
+        function pop_Koordinat_Titik_Hotspot_dgn_FOTO_5(feature, layer) {
+
+            var namaHS  = feature.properties['NAMA_HS'] ? String(feature.properties['NAMA_HS']) : 'Titik Hotspot';
+            var katInt  = feature.properties['KAT_INT'] ? String(feature.properties['KAT_INT']) : '-';
+            var fotoSrc = '';
+            if (feature.properties['FOTO_GMBUT'] !== null && feature.properties['FOTO_GMBUT'] !== '') {
+                var rawFoto = String(feature.properties['FOTO_GMBUT']);
+                var namaFoto = rawFoto.replace(/\\\\/g,'_').replace(/\\/g,'_').replace(/\//g,'_').replace(/:/g,'_').trim();
+                fotoSrc = 'images/' + namaFoto;
+            }
+
+            var fotoTd = fotoSrc
+                ? '<img src="' + fotoSrc + '" style="width:100%;max-width:180px;height:130px;object-fit:cover;border-radius:4px;margin-top:4px;" alt="Foto Gambut">'
+                : '-';
+
+            var popupContent =
+                '<div class="popup-header">' +
+                    '<div class="popup-header-icon">🔥</div>' +
+                    '<div>' +
+                        '<div class="popup-header-title">' + namaHS + '</div>' +
+                        '<div class="popup-header-sub">Intensitas: ' + katInt + '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<table class="popup-table-compact">' +
+                '<tr><th>Kecamatan</th><td>'          + (feature.properties['KECAMATAN'] || '') + '</td></tr>' +
+                '<tr><th>Kabupaten</th><td>'           + (feature.properties['KABUPATEN'] || '') + '</td></tr>' +
+                '<tr><th>Kat. Waktu</th><td>'          + (feature.properties['KATEGORI_W'] || '') + '</td></tr>' +
+                '<tr><th>Kat. Lahan</th><td>'          + (feature.properties['KATEGORI_L'] || '') + '</td></tr>' +
+                '<tr><th>Tgl. Deteksi</th><td>'        + (feature.properties['TGL_DTKS'] || '') + '</td></tr>' +
+                '<tr><th>Daya Radiasi</th><td>'        + (feature.properties['DAYA_RAD'] || '') + '</td></tr>' +
+                '<tr><th>Suhu (K)</th><td>'            + (feature.properties['SUHU_KEC'] || '') + '</td></tr>' +
+                '<tr><th>Kepercayaan</th><td>'         + (feature.properties['TINGKAT_KE'] || '') + '</td></tr>' +
+                '<tr><th>Satelit</th><td>'             + (feature.properties['SATELIT'] || '') + '</td></tr>' +
+                '<tr><th>Periode</th><td>'             + (feature.properties['PERIODE'] || '') + '</td></tr>' +
+                '<tr><th>Sumber</th><td>'              + autolinker.link(String(feature.properties['SUMBER_DAT'] || '')) + '</td></tr>' +
+                '<tr><th>Sumber 1</th><td>'            + autolinker.link(String(feature.properties['SUMBER_D_1'] || '')) + '</td></tr>' +
+                '<tr><th>Sumber 2</th><td>'            + autolinker.link(String(feature.properties['SUMBER_D_2'] || '')) + '</td></tr>' +
+                '<tr><th>Tahun</th><td>'               + (feature.properties['TAHUN_DATA'] || '') + '</td></tr>' +
+                '<tr><th>Foto Gambut</th><td>' + fotoTd + '</td></tr>' +
+                '</table>';
+
+            layer.on('popupopen', function(e) { addClassToPopupIfMedia(popupContent, e.popup); });
+            layer.bindPopup(popupContent, { maxWidth: 520 });
+        }
+
+        function style_Koordinat_Titik_Hotspot_dgn_FOTO_5_0(feature) {
+            switch(String(feature.properties['KAT_INT'])) {
+                case 'Rendah': return {pane:'pane_Koordinat_Titik_Hotspot_dgn_FOTO_5',rotationAngle:0.0,rotationOrigin:'center center',icon:L.icon({iconUrl:'markers/Koordinat_Titik_Hotspot_dgn_FOTO_5.svg',iconSize:[36,36],iconAnchor:[18,36],popupAnchor:[0,-36]}),interactive:true}; break;
+                case 'Sedang': return {pane:'pane_Koordinat_Titik_Hotspot_dgn_FOTO_5',rotationAngle:0.0,rotationOrigin:'center center',icon:L.icon({iconUrl:'markers/Koordinat_Titik_Hotspot_dgn_FOTO_5.svg',iconSize:[40,40],iconAnchor:[20,40],popupAnchor:[0,-40]}),interactive:true}; break;
+                case 'Tinggi': return {pane:'pane_Koordinat_Titik_Hotspot_dgn_FOTO_5',rotationAngle:0.0,rotationOrigin:'center center',icon:L.icon({iconUrl:'markers/Koordinat_Titik_Hotspot_dgn_FOTO_5.svg',iconSize:[46,46],iconAnchor:[23,46],popupAnchor:[0,-46]}),interactive:true}; break;
+            }
+        }
+        map.createPane('pane_Koordinat_Titik_Hotspot_dgn_FOTO_5');
+        map.getPane('pane_Koordinat_Titik_Hotspot_dgn_FOTO_5').style.zIndex = 405;
+        map.getPane('pane_Koordinat_Titik_Hotspot_dgn_FOTO_5').style['mix-blend-mode'] = 'normal';
+        var layer_Koordinat_Titik_Hotspot_dgn_FOTO_5 = new L.geoJson(json_Koordinat_Titik_Hotspot_dgn_FOTO_5, {
+            attribution:'', interactive:true,
+            dataVar:'json_Koordinat_Titik_Hotspot_dgn_FOTO_5',
+            layerName:'layer_Koordinat_Titik_Hotspot_dgn_FOTO_5',
+            pane:'pane_Koordinat_Titik_Hotspot_dgn_FOTO_5',
+            onEachFeature: pop_Koordinat_Titik_Hotspot_dgn_FOTO_5,
+            pointToLayer: function(feature, latlng) {
+                return L.marker(latlng, style_Koordinat_Titik_Hotspot_dgn_FOTO_5_0(feature));
+            },
+        });
+        var cluster_Koordinat_Titik_Hotspot_dgn_FOTO_5 = new L.MarkerClusterGroup({
+            showCoverageOnHover: false, spiderfyDistanceMultiplier: 2
+        });
+        cluster_Koordinat_Titik_Hotspot_dgn_FOTO_5.addLayer(layer_Koordinat_Titik_Hotspot_dgn_FOTO_5);
+        bounds_group.addLayer(layer_Koordinat_Titik_Hotspot_dgn_FOTO_5);
+        cluster_Koordinat_Titik_Hotspot_dgn_FOTO_5.addTo(map);
+
+        /* ── SEARCH ─────────────────────────────────────────── */
+        const url = {"Nominatim OSM": "https://nominatim.openstreetmap.org/search?format=geojson&addressdetails=1&"};
+        var photonControl = L.control.photon({
+            url: url["Nominatim OSM"], feedbackLabel:'', position:'topleft',
+            includePosition:true, initial:true,
+        }).addTo(map);
+        photonControl._container.childNodes[0].style.borderRadius = "10px";
+        var x = null, marker = null, z = null;
+        photonControl.on('selected', function(e) {
+            if (x != null) { map.removeLayer(obj3.marker); map.removeLayer(x); }
+            obj2.gcd = e.choice;
+            x = L.geoJSON(obj2.gcd).addTo(map);
+            var label = typeof obj2.gcd.properties.label === 'undefined' ? obj2.gcd.properties.display_name : obj2.gcd.properties.label;
+            obj3.marker = L.marker(x.getLayers()[0].getLatLng()).bindPopup(label).addTo(map);
+            map.setView(x.getLayers()[0].getLatLng(), 17);
+            z = typeof e.choice.properties.label === 'undefined' ? e.choice.properties.display_name : e.choice.properties.label;
+            e.target.input.value = z;
+        });
+        var search = document.getElementsByClassName("leaflet-photon leaflet-control")[0];
+        search.classList.add("leaflet-control-search");
+        search.style.display = "flex";
+        search.style.backgroundColor = "rgba(255,255,255,0.5)";
+        var button = document.createElement("div");
+        button.id = "gcd-button-control";
+        button.className = "gcd-gl-btn fa fa-search search-button";
+        search.insertBefore(button, search.firstChild);
+        var last = search.lastChild;
+        last.style.display = "none";
+        button.addEventListener("click", function() {
+            last.style.display = last.style.display === "none" ? "block" : "none";
+        });
+
+        /* ── LEGENDA ─────────────────────────────────────────── */
+        var overlaysTree = [
+            {label: '<b>🔥 Titik Hotspot Kebakaran</b><br /><table><tr><td style="text-align:center;"><img src="legend/Koordinat_Titik_Hotspot_dgn_FOTO_5_Rendah0.png" /></td><td>Rendah</td></tr><tr><td style="text-align:center;"><img src="legend/Koordinat_Titik_Hotspot_dgn_FOTO_5_Sedang1.png" /></td><td>Sedang</td></tr><tr><td style="text-align:center;"><img src="legend/Koordinat_Titik_Hotspot_dgn_FOTO_5_Tinggi2.png" /></td><td>Tinggi</td></tr></table>', layer: cluster_Koordinat_Titik_Hotspot_dgn_FOTO_5},
+            {label: '<img src="legend/Gambut_RokanHilir_4.png" /> <b>Lahan Gambut</b>', layer: layer_Gambut_RokanHilir_4},
+            {label: '<b>Kepadatan Hotspot per Kecamatan</b><br /><table><tr><td style="text-align:center;"><img src="legend/Lightness_Hotspot_RokanHilir_3_000.png" /></td><td>0</td></tr><tr><td style="text-align:center;"><img src="legend/Lightness_Hotspot_RokanHilir_3_0081.png" /></td><td>0 – 0,8</td></tr><tr><td style="text-align:center;"><img src="legend/Lightness_Hotspot_RokanHilir_3_08222.png" /></td><td>0,8 – 2,2</td></tr><tr><td style="text-align:center;"><img src="legend/Lightness_Hotspot_RokanHilir_3_221243.png" /></td><td>2,2 – 12,4</td></tr><tr><td style="text-align:center;"><img src="legend/Lightness_Hotspot_RokanHilir_3_124754.png" /></td><td>12,4 – 75</td></tr></table>', layer: layer_Lightness_Hotspot_RokanHilir_3},
+            {label: '<b>Batas Kecamatan Rokan Hilir</b><br /><table><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_BaganSinembahRaya0.png" /></td><td>Bagan Sinembah Raya</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_Bagansinembah1.png" /></td><td>Bagansinembah</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_BalaiJaya2.png" /></td><td>Balai Jaya</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_Bangko3.png" /></td><td>Bangko</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_BangkoPusako4.png" /></td><td>Bangko Pusako</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_BatuHampar5.png" /></td><td>Batu Hampar</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_Kubu6.png" /></td><td>Kubu</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_KubuBabussalam7.png" /></td><td>Kubu Babussalam</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_PasirLimauKapas8.png" /></td><td>Pasir Limau Kapas</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_Pekaitan9.png" /></td><td>Pekaitan</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_Pujud10.png" /></td><td>Pujud</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_RantauKopar11.png" /></td><td>Rantau Kopar</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_RimbaMelintang12.png" /></td><td>Rimba Melintang</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_SimpangKanan13.png" /></td><td>Simpang Kanan</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_Sinaboi14.png" /></td><td>Sinaboi</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_TanahPutih15.png" /></td><td>Tanah Putih</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_TanahPutihTanjungMelawan16.png" /></td><td>Tanah Putih Tanjung Melawan</td></tr><tr><td style="text-align:center;"><img src="legend/Dissolve_Kecamatan_RokanHilir_2_TanjungMedan17.png" /></td><td>Tanjung Medan</td></tr></table>', layer: layer_Dissolve_Kecamatan_RokanHilir_2},
+            {label: '<img src="legend/Filter_Batas_Wilayah_RokanHilir_1.png" /> <b>Batas Wilayah Kabupaten</b>', layer: layer_Filter_Batas_Wilayah_RokanHilir_1},
+            {label: "OSM Standard", layer: layer_OSMStandard_0},
+        ];
+        var lay = L.control.layers.tree(null, overlaysTree, { collapsed: true });
+        lay.addTo(map);
+        /* ── FUNGSI TAB POPUP ───────────────────────────────── */
+        function switchTab(tabId, tab, btn) {
+            var info = document.getElementById(tabId + '_info');
+            var foto = document.getElementById(tabId + '_foto');
+            var btns = btn.parentNode.querySelectorAll('.popup-tab-btn');
+            btns.forEach(function(b){ b.classList.remove('active'); });
+            btn.classList.add('active');
+            if (tab === 'info') {
+                info.style.display = 'block';
+                foto.style.display = 'none';
+            } else {
+                info.style.display = 'none';
+                foto.style.display = 'block';
+            }
+        }
+
+        setBounds();
+        </script>
+    </body>
+</html>
